@@ -1,30 +1,45 @@
-import React, { useState } from 'react';
 import { Link } from 'wouter';
 import { useStore } from '@/store/useStore';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Trash2, ShoppingBag } from 'lucide-react';
 import { Separator } from '@/components/ui/separator';
+import { products } from '@/data/products';
+import { useState, useMemo } from 'react';
+import { Progress } from '@/components/ui/progress';
 
 export default function CartPage() {
   const { cart, cartTotal, updateQuantity, removeFromCart } = useStore();
   const [coupon, setCoupon] = useState('');
   const [discount, setDiscount] = useState(0);
   const [freeShipping, setFreeShipping] = useState(false);
+  const [couponError, setCouponError] = useState('');
+  const [couponSuccess, setCouponSuccess] = useState('');
 
   const handleApplyCoupon = (e: React.FormEvent) => {
     e.preventDefault();
+    setCouponError('');
+    setCouponSuccess('');
+    
     if (coupon.toUpperCase() === 'OBSIDIAN10') {
       setDiscount(cartTotal * 0.1);
+      setCouponSuccess('Cupom OBSIDIAN10 aplicado (10% OFF)');
     } else if (coupon.toUpperCase() === 'FRETE0') {
       setFreeShipping(true);
+      setCouponSuccess('Cupom FRETE0 aplicado (Frete Grátis)');
     } else {
-      alert("Cupom inválido");
+      setCouponError('Cupom inválido ou já aplicado');
     }
   };
 
   const shippingCost = freeShipping || cartTotal > 200 ? 0 : 25.90;
   const finalTotal = cartTotal - discount + shippingCost;
+  const progressToFreeShipping = Math.min((cartTotal / 200) * 100, 100);
+
+  const randomProducts = useMemo(() => {
+    const shuffled = [...products].sort(() => 0.5 - Math.random());
+    return shuffled.slice(0, 4);
+  }, []);
 
   if (cart.length === 0) {
     return (
@@ -59,7 +74,7 @@ export default function CartPage() {
               <div key={item.id} className="grid grid-cols-1 md:grid-cols-12 items-center gap-4 py-4 border-b border-border/50">
                 
                 <div className="col-span-1 md:col-span-6 flex gap-4">
-                  <div className="w-24 h-32 bg-muted shrink-0">
+                  <div className="w-28 h-36 bg-muted shrink-0">
                     <img src={item.product.image} alt={item.product.name} className="w-full h-full object-cover" />
                   </div>
                   <div className="flex flex-col justify-center">
@@ -125,6 +140,14 @@ export default function CartPage() {
             <div className="glass p-6 md:p-8 rounded-none border border-border/50 sticky top-24">
               <h2 className="text-lg font-black uppercase tracking-widest mb-6">Order Summary</h2>
               
+              <div className="mb-6">
+                <div className="flex justify-between text-xs mb-2 uppercase tracking-widest text-muted-foreground">
+                  <span>Free Shipping</span>
+                  <span>{progressToFreeShipping < 100 ? `R$ ${(200 - cartTotal).toFixed(2).replace('.', ',')} away` : 'Unlocked!'}</span>
+                </div>
+                <Progress value={progressToFreeShipping} className="h-1 bg-border rounded-none" />
+              </div>
+
               <div className="space-y-4 text-sm mb-6">
                 <div className="flex justify-between">
                   <span className="text-muted-foreground uppercase tracking-widest text-xs">Subtotal</span>
@@ -149,16 +172,27 @@ export default function CartPage() {
                 <span className="text-2xl font-black">R$ {finalTotal.toFixed(2).replace('.', ',')}</span>
               </div>
 
-              <form onSubmit={handleApplyCoupon} className="flex gap-2 mb-8">
-                <Input 
-                  placeholder="Promo code" 
-                  value={coupon}
-                  onChange={(e) => setCoupon(e.target.value)}
-                  className="rounded-none bg-background/50"
-                />
-                <Button type="submit" variant="secondary" className="rounded-none uppercase tracking-widest text-xs font-bold">
-                  Apply
-                </Button>
+              <form onSubmit={handleApplyCoupon} className="flex flex-col gap-2 mb-8">
+                <div className="flex gap-2">
+                  <Input 
+                    placeholder="Promo code" 
+                    value={coupon}
+                    onChange={(e) => setCoupon(e.target.value)}
+                    className="rounded-none bg-background/50"
+                  />
+                  <Button type="submit" variant="secondary" className="rounded-none uppercase tracking-widest text-xs font-bold">
+                    Apply
+                  </Button>
+                </div>
+                {couponError && <span className="text-destructive text-xs">{couponError}</span>}
+                {couponSuccess && (
+                  <div className="text-primary text-xs bg-muted p-2 flex justify-between items-center mt-2">
+                    <span>{couponSuccess}</span>
+                    <button type="button" onClick={() => { setDiscount(0); setFreeShipping(false); setCoupon(''); setCouponSuccess(''); }} className="text-muted-foreground hover:text-foreground">
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                )}
               </form>
 
               <Button asChild className="w-full h-14 rounded-none uppercase tracking-widest font-bold text-sm">
@@ -168,6 +202,23 @@ export default function CartPage() {
           </div>
 
         </div>
+
+        {/* You might also like */}
+        <div className="mt-32">
+          <h2 className="text-2xl font-black uppercase tracking-widest mb-8">You Might Also Like</h2>
+          <div className="grid grid-cols-2 md:grid-cols-4 gap-4 md:gap-6">
+            {randomProducts.map(p => (
+              <div key={p.id} className="flex flex-col">
+                <Link href={`/shop/${p.id}`} className="aspect-[3/4] bg-muted mb-4 overflow-hidden relative group">
+                  <img src={p.image} alt={p.name} className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105" />
+                </Link>
+                <Link href={`/shop/${p.id}`} className="text-sm font-bold uppercase tracking-wider mb-1 line-clamp-1 hover:underline">{p.name}</Link>
+                <span className="text-sm">R$ {p.price.toFixed(2).replace('.', ',')}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+
       </div>
     </div>
   );
